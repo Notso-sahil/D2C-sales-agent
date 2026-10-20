@@ -133,31 +133,38 @@ This document provides a live, comprehensive walkthrough of every engineering ph
 
 ---
 
-## Phase 4: LangGraph Stateful Omni-Channel Orchestration (⏳ In Progress)
+## Phase 4: LangGraph Stateful Omni-Channel Orchestration (✅ Completed)
 
-### 1. Architectural Blueprint
+### 1. Architectural Implementation & Deliverables
 - **State Definition (`app/graph/state.py`):**
-  - `AgentState(TypedDict)` containing `session_id`, `customer_id`, `channel`, `message_text`, `customer_tier`, `conversation_history`, `intent_history`, `guardrail`, `cart`, `retrieved_products`, `discount_offer`, `checkout_url`, `reply_text`, `escalated_to_human`.
+  - Strict `AgentState(TypedDict)` containing `session_id`, `customer_id`, `channel`, `message_text`, `customer_tier`, `conversation_history`, `intent_history`, `guardrail`, `cart`, `retrieved_products`, `discount_offer`, `checkout_url`, `reply_text`, `escalated_to_human`.
 - **Nodes (`app/graph/nodes.py`):**
   1. `load_session_and_guardrail_node`: Loads customer session from Redis store, evaluates input guardrail.
-  2. `catalog_discovery_node`: Queries vector catalog, retrieves grounded product specs.
+  2. `catalog_discovery_node`: Queries vector catalog, retrieves grounded product specs with stock checks.
   3. `cart_and_bundle_node`: Manages cart additions, verifies stock, recommends bundles.
   4. `objection_and_discount_node`: Resolves price objections using margin-safe discount calculations.
   5. `checkout_generation_node`: Creates pre-filled Shopify checkout URLs.
   6. `human_escalation_node`: Handles adversarial/toxic messages or low confidence safely.
   7. `response_verification_and_persist_node`: Verifies output grounding and persists state back to Redis.
 - **StateGraph Topology (`app/graph/workflow.py`):**
-  - Conditional router `route_by_intent_and_safety` directing to appropriate functional node.
+  - Pure conditional router `route_by_intent_and_safety` directing to appropriate functional node.
   - Convergence to `response_verification_and_persist_node` $\rightarrow$ `END`.
+  - Compiled singleton `sales_agent_workflow` and runner `run_sales_agent_turn`.
 
-### 2. Verification Gate 4 Command
-```powershell
-.venv\Scripts\python.exe -c "import asyncio; from app.graph.workflow import run_sales_agent_turn; res = asyncio.run(run_sales_agent_turn(customer_id='cust_test_1', channel='whatsapp', message_text='Show me electrolyte serums for hydration')); print('Reply:', res.reply_text[:80]); print('Phase 4 OK')"
-```
+### 2. Verification & Git Checkpoint
+- **Verification Gate 4:**
+  ```powershell
+  .venv\Scripts\python.exe -c "import asyncio; from app.graph.workflow import run_sales_agent_turn; res = asyncio.run(run_sales_agent_turn(customer_id='cust_test_1', channel='whatsapp', message_text='Show me electrolyte serums for hydration')); print('Reply:', res.reply_text[:80]); print('Phase 4 OK')"
+  # Output:
+  # Reply: Here are our top recommended formulas for you:
+  # • Helio Hydro-Glow Electrolyte 
+  # Phase 4 OK (Exit code: 0)
+  ```
+- **Git Commit:** `5798ebe` — `feat(phase-4): langgraph stateful omni-channel orchestration workflow`
 
 ---
 
-## Phase 5: FastAPI Webhook Pipeline & Application Entrypoint (⏸ Upcoming)
+## Phase 5: FastAPI Webhook Pipeline & Application Entrypoint (⏳ In Progress)
 
 ### 1. Architectural Blueprint
 - **`app/api/dependencies.py`**: Dependency injection providers for services, security verifiers, and LangGraph workflow.
