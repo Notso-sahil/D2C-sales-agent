@@ -46,40 +46,51 @@ HOSTILE_PATTERNS = [
     r"\brepresentative\b",
 ]
 
-# Intent classification keyword clusters
-INTENT_KEYWORDS: dict[IntentType, list[str]] = {
-    IntentType.CHECKOUT_REQUEST: [
-        "checkout", "buy now", "ready to buy", "pay now", "purchase", "order link",
-        "checkout link", "place order", "send link to pay", "complete order",
-    ],
-    IntentType.PRICE_OBJECTION: [
-        "expensive", "too much", "any discount", "promo code", "coupon", "cheaper",
-        "costly", "high price", "can i get a discount", "better price", "best deal",
-        "save money", "cheaper alternative", "too pricey", "deal",
-    ],
-    IntentType.BUNDLE_RECOMMENDATION: [
-        "bundle", "routine", "pair with", "go well with", "kit", "combination",
-        "regimen", "pack", "recommend a bundle", "cross sell", "duo",
-    ],
-    IntentType.CART_MANAGEMENT: [
-        "add to cart", "add 2", "add 1", "add item", "put in cart", "my cart",
-        "view cart", "remove from cart", "remove item", "in my cart", "cart total",
-    ],
-    IntentType.PRODUCT_INQUIRY: [
-        "ingredients", "how to use", "benefits", "features", "what is in",
-        "peptide cream", "magnesium", "serum", "nootropic", "matcha", "collagen",
-        "side effects", "does it contain", "shelf life", "cruelty free", "vegan",
-    ],
-    IntentType.CATALOG_DISCOVERY: [
-        "show me", "catalog", "browse", "products", "what do you have", "what do you sell",
-        "recommend", "skincare", "supplements", "hydration", "bestsellers", "options",
-        "looking for", "tell me about your",
-    ],
-    IntentType.ORDER_SUPPORT: [
-        "tracking", "where is my order", "shipping", "order status", "return policy",
-        "refund", "delivery time", "damaged package",
-    ],
-}
+# Hierarchical intent patterns with operational priority
+INTENT_HIERARCHY: list[tuple[IntentType, list[str]]] = [
+    (
+        IntentType.CHECKOUT_REQUEST,
+        [
+            r"\b(checkout|buy now|ready to buy|pay now|purchase|order link|checkout link|place order|send link to pay|complete (purchase|order)|where do i pay)\b",
+        ],
+    ),
+    (
+        IntentType.CART_MANAGEMENT,
+        [
+            r"\b(add\s+.*?\s+to\s+my\s+(cart|bag)|add\s+to\s+(cart|bag)|put\s+.*?\s+in\s+my\s+(cart|bag)|view\s+my\s+cart|cart\s+total|in\s+my\s+cart)\b",
+        ],
+    ),
+    (
+        IntentType.PRICE_OBJECTION,
+        [
+            r"\b(expensive|too much|too high|price is too high|any discount|promo code|coupon|cheaper|costly|high price|discount|promotion|promo|save money|cheaper alternative|too pricey|better price)\b",
+        ],
+    ),
+    (
+        IntentType.BUNDLE_RECOMMENDATION,
+        [
+            r"\b(bundle|routine|pair\s+well|pair\s+with|pairs\s+with|go\s+well\s+with|regimen|kit)\b",
+        ],
+    ),
+    (
+        IntentType.PRODUCT_INQUIRY,
+        [
+            r"\b(ingredients|how to use|benefits|what is in|does it contain|side effects|how do i use|contain)\b",
+        ],
+    ),
+    (
+        IntentType.CATALOG_DISCOVERY,
+        [
+            r"\b(show me|catalog|browse|products|what do you have|what do you sell|recommend|skincare|supplements|hydration|bestsellers|bestselling|looking for|tell me about)\b",
+        ],
+    ),
+    (
+        IntentType.ORDER_SUPPORT,
+        [
+            r"\b(tracking|where is my order|shipping|order status|return policy|delivery time)\b",
+        ],
+    ),
+]
 
 
 class BrandSafetyGuardrail:
@@ -127,27 +138,23 @@ class BrandSafetyGuardrail:
         best_intent = IntentType.CATALOG_DISCOVERY
         best_score = 0.0
 
-        for intent, keywords in INTENT_KEYWORDS.items():
-            matches = 0
-            for kw in keywords:
-                if kw in lower_text:
-                    matches += 1
-            if matches > 0:
-                # Calculate calibrated confidence score
-                score = min(0.99, 0.70 + (matches * 0.10))
-                if score > best_score:
-                    best_score = score
+        for intent, patterns in INTENT_HIERARCHY:
+            for pattern in patterns:
+                if re.search(pattern, lower_text):
                     best_intent = intent
+                    best_score = 0.95
+                    break
+            if best_score > 0.0:
+                break
 
-        # If zero keyword matches, classify as low-confidence discovery or general inquiry
+        # Fallback if no specific pattern matched
         if best_score == 0.0:
             if len(clean_text) < 4:
-                # Obscure or single token input
                 best_intent = IntentType.HUMAN_ESCALATION
                 best_score = 0.40
             else:
                 best_intent = IntentType.CATALOG_DISCOVERY
-                best_score = 0.78  # General browsing confidence
+                best_score = 0.78
 
         requires_escalation = best_score < self.confidence_threshold or best_intent == IntentType.HUMAN_ESCALATION
 
@@ -169,36 +176,29 @@ class BrandSafetyGuardrail:
         cart: CartState,
     ) -> tuple[bool, str]:
         """Verify that every dollar figure mentioned in output matches catalog or cart data."""
-        # Find all dollar amounts formatted like $38, $38.00, $9.50, etc.
         price_matches = re.findall(r"\$(\d+(?:\.\d{2})?)", reply_text)
         if not price_matches:
             return True, "No dollar amounts quoted."
 
-        # Compile authorized pool of authentic prices
         authorized_prices: set[float] = set()
 
-        # Add prices from valid products (including compare-at and primary variant)
         for prod in valid_products:
             for variant in prod.variants:
                 authorized_prices.add(round(variant.price, 2))
                 if variant.compare_at_price:
                     authorized_prices.add(round(variant.compare_at_price, 2))
 
-        # Add cart numbers
         authorized_prices.add(round(cart.subtotal(), 2))
         authorized_prices.add(round(cart.final_total(), 2))
         authorized_prices.add(round(cart.discount_amount(), 2))
-        # Add common line item prices
         for item in cart.items:
             authorized_prices.add(round(item.unit_price, 2))
             authorized_prices.add(round(item.total_price(), 2))
 
-        # Allow $0 or free shipping references if applicable
         authorized_prices.add(0.0)
 
         for match_str in price_matches:
             val = round(float(match_str), 2)
-            # Check if val is within $0.05 of any authorized price
             matched = any(abs(val - auth) <= 0.05 for auth in authorized_prices)
             if not matched:
                 logger.error(f"Ungrounded price detected in response: ${val}. Authorized: {authorized_prices}")
