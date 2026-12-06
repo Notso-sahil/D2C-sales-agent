@@ -114,7 +114,8 @@ $$\text{Max Allowed Discount } D_{\text{safe}} = \min\left(\text{Tier Cap}, \max
 
 ### 4.2 Local Installation & Setup
 ```bash
-# Clone or navigate to the workspace
+# Clone the repository and navigate to the workspace
+git clone https://github.com/Notso-sahil/D2C-sales-agent.git
 cd D2C-sales-agent
 
 # Create isolated Python 3.12 virtual environment
@@ -250,8 +251,7 @@ USE_MOCK_SERVICES=False
 ├── docker-compose.yml                 # Composition for API, Redis 7, and PostgreSQL pgvector
 ├── pyproject.toml                     # Packaging and pytest configuration
 ├── requirements.txt                   # Exact pinned dependencies
-├── README.md                          # Production architecture, benchmarks, and manual checklist
-├── WALKTHROUGH.md                     # Step-by-step progress and verification history
+├── README.md                          # Production architecture, benchmarks, and setup guide
 ├── app/
 │   ├── __init__.py
 │   ├── main.py                        # FastAPI entrypoint, lifespan, CORS, and routing

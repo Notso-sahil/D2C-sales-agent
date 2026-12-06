@@ -25,8 +25,22 @@ wheels/
 .pytest_cache/
 .coverage
 htmlcov/
+.ruff_cache/
+.mypy_cache/
 .env
+.env.*
+!.env.example
+*.pem
+*.key
 .idea/
 .vscode/
 *.swp
 *.log
+.DS_Store
+Thumbs.db
+
+# Internal agent & planning docs (local only)
+WALKTHROUGH.md
+agent_directives_and_rules.md
+architecture_and_technical_specification.md
+step_by_step_implementation_plan.md
