@@ -16,20 +16,20 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     USE_MOCK_SERVICES: bool = True
 
-    # Infrastructure endpoints
+    # Infrastructure endpoints (override with credentials in .env)
     REDIS_URL: str = "redis://localhost:6379/0"
-    DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/d2c_agent"
+    DATABASE_URL: str = "postgresql://localhost:5432/d2c_agent"
 
-    # Shopify Storefront & Webhook credentials
-    SHOPIFY_STORE_DOMAIN: str = "mock-d2c-store.myshopify.com"
-    SHOPIFY_STOREFRONT_ACCESS_TOKEN: str = "mock-storefront-token"
-    SHOPIFY_WEBHOOK_SECRET: str = "shopify-secret-key-123"
+    # Shopify Storefront & Webhook credentials (loaded from .env)
+    SHOPIFY_STORE_DOMAIN: str = ""
+    SHOPIFY_STOREFRONT_ACCESS_TOKEN: str = ""
+    SHOPIFY_WEBHOOK_SECRET: str = ""
 
-    # Meta Cloud API (WhatsApp & Instagram DM) credentials
-    META_VERIFY_TOKEN: str = "meta-verify-token-123"
-    META_APP_SECRET: str = "meta-app-secret-123"
-    META_ACCESS_TOKEN: str = "meta-access-token-123"
-    META_PHONE_NUMBER_ID: str = "100000000000001"
+    # Meta Cloud API (WhatsApp & Instagram DM) credentials (loaded from .env)
+    META_VERIFY_TOKEN: str = ""
+    META_APP_SECRET: str = ""
+    META_ACCESS_TOKEN: str = ""
+    META_PHONE_NUMBER_ID: str = ""
 
     # LLM Reasoning & Brand Safety
     LLM_API_KEY: str = ""
